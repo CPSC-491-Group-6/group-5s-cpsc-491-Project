@@ -1,6 +1,7 @@
 const API_BASE_URL = "http://127.0.0.1:8000";
 
-
+// Track the latest scan-result request to prevent stale responses.
+let latestResultsRequestId = 0;
 // ==================================================
 // Form elements
 // ==================================================
@@ -541,14 +542,17 @@ function updateProgressDisplay(status) {
 // GET /scans/{id}/results
 // ==================================================
 
+
 async function getScanResults(scanId) {
+
+    // Assign a unique identifier to this request.
+    const requestId = ++latestResultsRequestId;
 
     try {
 
         const response = await fetch(
             `${API_BASE_URL}/scans/${scanId}/results`
         );
-
 
         if (!response.ok) {
 
@@ -558,16 +562,18 @@ async function getScanResults(scanId) {
 
         }
 
-
         const result =
             await response.json();
 
+        // Ignore outdated responses when a newer request exists.
+        if (requestId !== latestResultsRequestId) {
+            return;
+        }
 
         console.log(
             "Results:",
             result
         );
-
 
         displayResults(
             result
@@ -577,11 +583,15 @@ async function getScanResults(scanId) {
 
     catch (error) {
 
+        // Outdated requests must not affect the latest selection.
+        if (requestId !== latestResultsRequestId) {
+            return;
+        }
+
         console.error(
             "Could not retrieve results:",
             error
         );
-
 
         showError(
             "Scan completed, but results could not be loaded."
