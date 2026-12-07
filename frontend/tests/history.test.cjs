@@ -181,3 +181,115 @@ test('history escapes HTML and reports a selected result request failure', async
     'Scan completed, but results could not be loaded.'
   );
 });
+
+// ADD New test by group 6
+
+test('late scan response does not overwrite the latest selected scan', async (t) => {
+  const { window, history, results } = await setup(t);
+
+  const scanA = scan('scan-a');
+  const scanB = scan('scan-b', '192.0.2.20');
+
+  window.displayScanHistory([scanA, scanB]);
+
+  let resolveScanA;
+  let resolveScanB;
+
+  window.fetch = (url) => {
+    if (url.endsWith('/scan-a/results')) {
+      return new Promise((resolve) => {
+        resolveScanA = resolve;
+      });
+    }
+
+    if (url.endsWith('/scan-b/results')) {
+      return new Promise((resolve) => {
+        resolveScanB = resolve;
+      });
+    }
+
+    throw new Error(`Unexpected request: ${url}`);
+  };
+
+  const buttons = history.querySelectorAll('.view-scan-button');
+
+  // Select Scan A, followed immediately by Scan B.
+  buttons[0].click();
+  buttons[1].click();
+
+  // Scan B finishes first.
+  resolveScanB({
+    ok: true,
+    json: async () => scanB,
+  });
+
+  await settle();
+
+  assert.match(results.textContent, /scan-b/);
+
+  // Scan A finishes later.
+  resolveScanA({
+    ok: true,
+    json: async () => scanA,
+  });
+
+  await settle();
+
+  // Scan B should remain displayed because it was selected last.
+  assert.match(results.textContent, /scan-b/);
+  assert.doesNotMatch(results.textContent, /scan-a/);
+});
+
+test('outdated scan request failure does not affect the latest results', async (t) => {
+  const { window, history, results, message } = await setup(t);
+
+  const scanA = scan('scan-a');
+  const scanB = scan('scan-b', '192.0.2.20');
+
+  window.displayScanHistory([scanA, scanB]);
+
+  let rejectScanA;
+  let resolveScanB;
+
+  window.fetch = (url) => {
+    if (url.endsWith('/scan-a/results')) {
+      return new Promise((resolve, reject) => {
+        rejectScanA = reject;
+      });
+    }
+
+    if (url.endsWith('/scan-b/results')) {
+      return new Promise((resolve) => {
+        resolveScanB = resolve;
+      });
+    }
+
+    throw new Error(`Unexpected request: ${url}`);
+  };
+
+  const buttons = history.querySelectorAll('.view-scan-button');
+
+  // Select Scan A, followed immediately by Scan B.
+  buttons[0].click();
+  buttons[1].click();
+
+  // The latest request succeeds.
+  resolveScanB({
+    ok: true,
+    json: async () => scanB,
+  });
+
+  await settle();
+
+  assert.match(results.textContent, /scan-b/);
+
+  // The older request fails afterward.
+  rejectScanA(new Error('Network unavailable'));
+
+  await settle();
+
+  // Scan B should remain displayed without a misleading error.
+  assert.match(results.textContent, /scan-b/);
+  assert.doesNotMatch(results.textContent, /scan-a/);
+  assert.notEqual(message.className, 'message-error');
+});

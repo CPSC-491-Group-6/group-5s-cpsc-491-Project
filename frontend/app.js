@@ -1,4 +1,6 @@
 const API_BASE_URL = 'http://127.0.0.1:8000';
+// Track the latest scan-result request to prevent stale responses.
+let latestResultsRequestId = 0;
 // ==================================================
 // Form elements
 // ==================================================
@@ -247,6 +249,7 @@ function updateProgressDisplay(status) {
 // ==================================================
 // GET /scans/{id}/results
 // ==================================================
+
 /**
  * Retrieve and display the results of a completed scan.
  *
@@ -255,19 +258,29 @@ function updateProgressDisplay(status) {
  * its existing behavior without moving the viewport.
  */
 async function getScanResults(scanId, focusAfterLoad = false) {
+  // Assign a unique identifier to this request.
+  const requestId = ++latestResultsRequestId;
   try {
     const response = await fetch(`${API_BASE_URL}/scans/${scanId}/results`);
     if (!response.ok) {
       throw new Error(`Results request failed: ${response.status}`);
     }
     const result = await response.json();
+    // Ignore outdated responses when a newer request exists.
+    if (requestId !== latestResultsRequestId) {
+      return;
+    }
     console.log('Results:', result);
     displayResults(result);
-    // Only redirect attention after results load successfully.
+    // Only redirect attention after current results load successfully.
     if (focusAfterLoad) {
       focusHistoryResults();
     }
   } catch (error) {
+    // Outdated requests must not affect the latest selection.
+    if (requestId !== latestResultsRequestId) {
+      return;
+    }
     console.error('Could not retrieve results:', error);
     showError('Scan completed, but results could not be loaded.');
   }
