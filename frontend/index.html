@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="en">
   <head>
@@ -21,6 +22,7 @@
     <title>Vulnerability Scanner</title>
 
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="nvd.css" />
   </head>
 
   <body>
@@ -193,6 +195,65 @@
         </section>
 
         <!-- ========================= -->
+        <!-- NIST Vulnerability Lookup -->
+        <!-- ========================= -->
+
+        <section
+          id="nvdSection"
+          class="results-section"
+          aria-labelledby="nvdHeading"
+        >
+          <h2 id="nvdHeading">NIST Vulnerability Lookup</h2>
+
+          <p class="subtitle">
+            Search known CVE records by software and version.
+          </p>
+
+          <form id="nvdForm">
+            <div class="form-group">
+              <label for="nvdSoftware">Software Name</label>
+
+              <input
+                id="nvdSoftware"
+                type="text"
+                maxlength="100"
+                required
+                value="Apache HTTP Server"
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="nvdVersion">Software Version (optional)</label>
+
+              <input
+                id="nvdVersion"
+                type="text"
+                maxlength="50"
+                value="2.4.49"
+              />
+            </div>
+
+            <button type="submit" id="nvdLookupButton">
+              Search NIST Database
+            </button>
+          </form>
+
+          <p
+            id="nvdStatus"
+            class="nvd-status"
+            role="status"
+            aria-live="polite"
+          ></p>
+
+          <div id="nvdResults"></div>
+
+          <p class="nvd-disclaimer">
+            CVE search matches are reference data, not confirmed
+            vulnerabilities on the scanned host.
+          </p>
+        </section>
+
+        <!-- ========================= -->
         <!-- Scan History -->
         <!-- ========================= -->
 
@@ -207,5 +268,6 @@
     </div>
 
     <script src="app.js"></script>
+    <script src="nvd.js"></script>
   </body>
 </html>
