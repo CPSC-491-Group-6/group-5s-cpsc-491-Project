@@ -35,6 +35,10 @@ const progressMessage = document.getElementById('progressMessage');
 const resultsSection = document.getElementById('resultsSection');
 const resultsDiv = document.getElementById('results');
 const scanHistoryDiv = document.getElementById('scanHistory');
+const historySearchInput = document.getElementById('historySearch');
+// Store scan records for client-side searching.
+let allHistoryScans = [];
+let historyLoadFailed = false;
 // Used to stop/start status polling
 let statusPollingInterval = null;
 // ==================================================
@@ -328,25 +332,54 @@ async function loadScanHistory() {
     displayScanHistory(scans);
   } catch (error) {
     console.error('Could not load scan history:', error);
+    // Prevent outdated history from reappearing after a failed request.
+    allHistoryScans = [];
+    historyLoadFailed = true;
     scanHistoryDiv.innerHTML = `
-            <p class="empty-results">
-                Could not load scan history.
-            </p>
-        `;
+      <p class="empty-results">
+        Could not load scan history.
+      </p>
+    `;
   }
 }
 
 function displayScanHistory(scans) {
+  allHistoryScans = Array.isArray(scans) ? scans : [];
+  historyLoadFailed = false;
+  filterScanHistory();
+}
+
+// Filter scan history by scan ID or target IP.
+function filterScanHistory() {
+  if (historyLoadFailed) {
+    return;
+  }
+  const query = historySearchInput.value.trim().toLowerCase();
+  const matchingScans = allHistoryScans.filter((scan) => {
+    const scanId = String(scan.scan_id ?? '').toLowerCase();
+    const target = String(scan.target ?? '').toLowerCase();
+    return scanId.includes(query) || target.includes(query);
+  });
+  renderScanHistory(matchingScans);
+}
+
+historySearchInput.addEventListener('input', filterScanHistory);
+
+// Render the filtered scan records.
+function renderScanHistory(scans) {
   if (!scans || scans.length === 0) {
+    const message =
+      allHistoryScans.length === 0
+        ? 'No scans yet.'
+        : 'No matching scans found.';
     scanHistoryDiv.innerHTML = `
-            <p class="empty-results">
-                No scans yet.
-            </p>
-        `;
+      <p class="empty-results">
+        ${message}
+      </p>
+    `;
     return;
   }
   let html = `
-
         <div class="table-wrapper">
             <table>
                 <thead>
