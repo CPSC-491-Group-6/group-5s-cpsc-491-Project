@@ -293,3 +293,106 @@ test('outdated scan request failure does not affect the latest results', async (
   assert.doesNotMatch(results.textContent, /scan-a/);
   assert.notEqual(message.className, 'message-error');
 });
+
+// Simulate a user typing into the history search input.
+function searchHistory(window, query) {
+  const input = window.document.getElementById('historySearch');
+  input.value = query;
+  input.dispatchEvent(new window.Event('input', { bubbles: true }));
+}
+
+test('history search filters by partial scan ID regardless of case', async (t) => {
+  const { window, history } = await setup(t);
+  window.displayScanHistory([scan('scan-alpha'), scan('scan-beta')]);
+
+  searchHistory(window, '  ALPHA  ');
+
+  assert.equal(history.querySelectorAll('tbody tr').length, 1);
+  assert.match(history.textContent, /scan-alpha/);
+  assert.doesNotMatch(history.textContent, /scan-beta/);
+});
+
+test('history search filters by target IP address', async (t) => {
+  const { window, history } = await setup(t);
+  window.displayScanHistory([
+    scan('scan-a', '192.0.2.10'),
+    scan('scan-b', '192.0.2.20'),
+  ]);
+
+  searchHistory(window, '192.0.2.20');
+
+  assert.equal(history.querySelectorAll('tbody tr').length, 1);
+  assert.match(history.textContent, /scan-b/);
+  assert.doesNotMatch(history.textContent, /scan-a/);
+});
+
+test('history search shows no matches and restores records when cleared', async (t) => {
+  const { window, history } = await setup(t);
+  window.displayScanHistory([scan('scan-a'), scan('scan-b')]);
+
+  searchHistory(window, 'nonexistent');
+
+  assert.match(history.textContent, /No matching scans found\./);
+  assert.equal(history.querySelectorAll('tbody tr').length, 0);
+
+  searchHistory(window, '');
+
+  assert.equal(history.querySelectorAll('tbody tr').length, 2);
+  assert.match(history.textContent, /scan-a/);
+  assert.match(history.textContent, /scan-b/);
+});
+
+test('View retrieves the correct scan after filtering history', async (t) => {
+  const { window, history, results } = await setup(t);
+  const scanA = scan('scan-a');
+  const scanB = scan('scan-b', '192.0.2.20');
+  const requests = [];
+
+  window.displayScanHistory([scanA, scanB]);
+
+  window.fetch = async (url) => {
+    requests.push(url);
+    return {
+      ok: true,
+      json: async () => scanB,
+    };
+  };
+
+  searchHistory(window, 'scan-b');
+
+  assert.equal(history.querySelectorAll('tbody tr').length, 1);
+  assert.equal(
+    history.querySelector('.view-scan-button').dataset.scanId,
+    'scan-b'
+  );
+
+  history.querySelector('.view-scan-button').click();
+  await settle();
+
+  assert.match(results.textContent, /scan-b/);
+  assert.doesNotMatch(results.textContent, /scan-a/);
+  assert.deepEqual(requests, ['http://127.0.0.1:8000/scans/scan-b/results']);
+});
+
+test('history refresh preserves the active search query', async (t) => {
+  const { window, history } = await setup(t);
+
+  window.displayScanHistory([scan('scan-alpha'), scan('scan-beta')]);
+
+  searchHistory(window, 'alpha');
+
+  window.fetch = async () => ({
+    ok: true,
+    json: async () => [
+      scan('scan-alpha'),
+      scan('scan-beta'),
+      scan('scan-alpha-new'),
+    ],
+  });
+
+  await window.loadScanHistory();
+
+  assert.equal(history.querySelectorAll('tbody tr').length, 2);
+  assert.match(history.textContent, /scan-alpha-new/);
+  assert.doesNotMatch(history.textContent, /scan-beta/);
+});
