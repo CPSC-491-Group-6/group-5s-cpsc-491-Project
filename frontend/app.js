@@ -717,4 +717,25 @@ function escapeHtml(value) {
 // Initial page load
 // ==================================================
 
+function isValidIPv4(ip) {
+    const parts = ip.split('.');
+
+    return parts.length === 4 &&
+        parts.every(part =>
+            /^(0|[1-9]\d{0,2})$/.test(part) &&
+            Number(part) <= 255
+        );
+}
+// ==================================================
+// Checks if the Target IP/Hostname/CIDR is a valid target for scanning. 
+// ==================================================
+
+if (!isValidIPv4(target.trim())) {
+    alert("Please enter a valid IPv4 address.");
+    return;
+}
+// ==================================================
+// Prints to show the user that the Target IP/Hostname/CIDR is not valid
+// ==================================================
+
 loadScanHistory();
